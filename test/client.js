@@ -616,6 +616,23 @@ describe('Client', () => {
     expect(establishedConnections).to.equal(1); // Currently reuses the connection.
   });
 
+  it('Does not retain timeout listeners on a reused HTTP/2 session', async () => {
+    server = createAndStartMockServer(TEST_PORT, (req, res) => res.end());
+    await new Promise(resolve => server.once('listening', resolve));
+    client = createClient(TEST_PORT);
+    await client.connect();
+    const { session } = client;
+    const initialListeners = session.listenerCount('timeout');
+    const notification = { headers: {}, body: MOCK_BODY };
+
+    for (let i = 0; i < 20; i++) {
+      await client.write(notification, MOCK_DEVICE_TOKEN, 'device', 'post');
+    }
+
+    expect(client.session).to.equal(session);
+    expect(session.listenerCount('timeout')).to.equal(initialListeners);
+  });
+
   it('Handles APNs timeouts', async () => {
     let didGetRequest = false;
     let didGetResponse = false;
